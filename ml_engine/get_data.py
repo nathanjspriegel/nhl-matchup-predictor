@@ -28,7 +28,8 @@ for team in standings_data["standings"]:
     })
 
 standings_df = pd.DataFrame(rows)
-print(standings_df)
+#print(standings_df)
+standings_df.to_csv("data/standings.csv", index=False)
 
 games = []
 for team in standings_df["team_abv"].tolist():
@@ -46,5 +47,21 @@ for team in standings_df["team_abv"].tolist():
     time.sleep(0.2)
 
 games_df = pd.DataFrame(games).drop_duplicates(subset="id")
-print(games_df)
+#print(games_df)
 games_df.to_csv("data/game_history_2627.csv", index=False)
+
+slate = []
+for day in slate_data["gameWeek"]:
+    for game in day["games"]:
+        if game["gameType"] == 2 and game["gameState"] in ["FUT", "PRE"]:
+            slate.append({
+                "id": game["id"],
+                "date": day["date"],
+                "time": game["startTimeUTC"],
+                "home": game["homeTeam"]["abbrev"],
+                "away": game["awayTeam"]["abbrev"],
+            })
+
+slate_df = pd.DataFrame(slate)
+#print(slate_df)
+slate_df.to_csv("data/slate.csv", index=False)
