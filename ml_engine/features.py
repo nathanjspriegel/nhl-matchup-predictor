@@ -1,10 +1,11 @@
 import pandas as pd
 import numpy as np
 
-games = pd.read_csv("data/game_history_2627.csv", parse_dates=["date"])
+games = pd.read_csv("data/game_history.csv", parse_dates=["date"])
 
 home = pd.DataFrame({
     "id": games["id"],
+    "season": games["season"],
     "date": games["date"],
     "team": games["home"],
     "opp": games["away"],
@@ -15,6 +16,7 @@ home = pd.DataFrame({
 
 away = pd.DataFrame({
     "id": games["id"],
+    "season": games["season"],
     "date": games["date"],
     "team": games["away"],
     "opp": games["home"],
@@ -23,23 +25,23 @@ away = pd.DataFrame({
     "is_home": 0,
 })
 
-team_games = pd.concat([home, away]).sort_values(["team", "date"]).reset_index(drop=True)
+team_games = pd.concat([home, away]).sort_values(["team", "season", "date"]).reset_index(drop=True)
 team_games["win"] = (team_games["goals_for"] > team_games["goals_against"]).astype(int)
 
-# 5 game rolling avg
-def last_5_avg(s):
-    return s.shift(1).rolling(5, min_periods=1).mean() # game itself not included with shift(1)
+# avg of all games before this
+def season_avg(s):
+    return s.shift(1).expanding().mean()
 
-team_games["goals_for_r5g"] = team_games.groupby("team")["goals_for"].transform(last_5_avg)
-team_games["goals_ag_r5g"] = team_games.groupby("team")["goals_against"].transform(last_5_avg)
-team_games["win_pct_r5g"] = team_games.groupby("team")["win"].transform(last_5_avg)
-team_games["goal_diff_r5g"] = team_games["goals_for_r5g"] - team_games["goals_ag_r5g"]
+team_games["goals_for_season"] = team_games.groupby(["team", "season"])["goals_for"].transform(season_avg)
+team_games["goals_ag_season"] = team_games.groupby(["team", "season"])["goals_against"].transform(season_avg)
+team_games["win_pct_season"] = team_games.groupby(["team", "season"])["win"].transform(season_avg)
+team_games["goal_diff_season"] = team_games["goals_for_season"] - team_games["goals_ag_season"]
 
-team_games["days_since_game"] = team_games.groupby("team")["date"].diff().dt.days
+team_games["days_since_game"] = team_games.groupby(["team", "season"])["date"].diff().dt.days
 team_games["is_back_2_back"] = (team_games["days_since_game"] == 1).astype(int)
 
-metric_cols = ["goals_for_r5g",  "goals_ag_r5g", "win_pct_r5g", 
-               "goal_diff_r5g", "days_since_game", "is_back_2_back"]
+metric_cols = ["goals_for_season", "goals_ag_season", "win_pct_season",
+               "goal_diff_season", "days_since_game", "is_back_2_back"]
 
 home_rows = team_games[team_games["is_home"] == 1]
 away_rows = team_games[team_games["is_home"] == 0]
